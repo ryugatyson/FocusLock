@@ -21,6 +21,9 @@ abstract class SessionDao {
     @Query("SELECT * FROM study_sessions WHERE isLocked = 0 ORDER BY id DESC LIMIT 1")
     abstract fun observeActiveSession(): Flow<StudySession?>
 
+    @Query("SELECT * FROM study_sessions WHERE isLocked = 1 ORDER BY startedAt DESC")
+    abstract fun observeAllLockedSessions(): Flow<List<StudySession>>
+
     @Transaction
     @Query("SELECT * FROM study_sessions WHERE id = :id")
     abstract fun observeSessionWithEvents(id: Long): Flow<SessionWithEvents?>
@@ -68,7 +71,7 @@ abstract class SessionDao {
         if (type == EventType.UNLOCK) incrementUnlocks(sessionId) else incrementPickups(sessionId)
     }
 
-    /** "AI Doubt" tapped: revert one unlock and its pickup if within 30 s of the unlock. */
+    /** Doubts or End: revert one unlock and its pickup if within 30 s of the unlock. */
     @Transaction
     open suspend fun forgive(sessionId: Long, now: Instant): Boolean {
         val unlock = latestEvent(sessionId, EventType.UNLOCK, now.minusSeconds(30)) ?: return false
