@@ -26,6 +26,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var dao: SessionDao
+    @javax.inject.Inject lateinit var db: com.focuslock.data.local.FocusDatabase
     private var confirmEnd by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,16 +88,18 @@ class MainActivity : ComponentActivity() {
                 }
                 NavBar(tab) { tab = it }
             }
-            if (setup) SetupSheet { prefs.edit().putBoolean("onboarding_done", true).apply(); setup = false }
+            if (setup) SetupSheet(db, state.session != null) { prefs.edit().putBoolean("onboarding_done", true).apply(); setup = false }
         }
         if (confirmEnd && state.session != null) AlertDialog(
             onDismissRequest = { confirmEnd = false },
             containerColor = Raised,
             title = { Text("End session?") },
-            text = { Text("It will be locked and cannot be edited or deleted.", color = Mist) },
+            text = { Text(if ((state.session?.activeStudySeconds ?: 0) < 60)
+                "Under 1 minute — ending now will discard this session without saving."
+                else "The session will be saved and locked.") },
             confirmButton = {
                 TextButton({ confirmEnd = false; Tracker.send(this, Tracker.END) }) {
-                    Text("End and lock", color = Coral)
+                    Text(if ((state.session?.activeStudySeconds ?: 0) < 60) "Discard" else "End and lock", color = Coral)
                 }
             },
             dismissButton = { TextButton({ confirmEnd = false }) { Text("Keep studying", color = Mist) } })
