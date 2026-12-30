@@ -64,7 +64,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         notifications.createNotificationChannel(
             NotificationChannel("track", "Study timer", NotificationManager.IMPORTANCE_LOW))
         notifications.createNotificationChannel(
-            NotificationChannel("alert", "Doubt time up", NotificationManager.IMPORTANCE_HIGH))
+            NotificationChannel("alert", "Doubts time up", NotificationManager.IMPORTANCE_HIGH))
         // USER_PRESENT is a protected broadcast sent from outside this app.
         ContextCompat.registerReceiver(this, unlockReceiver,
             IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
@@ -228,10 +228,12 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
     }
 
     private suspend fun end() {
-        if (s == null) return
+        val id = s?.id ?: return
         if (s?.phase == SessionPhase.DOUBT_SOLVE) updateDoubt()
+        // Unlocking just to end the session is not a distraction (same 30 s window as Doubts).
+        dao.forgive(id, Instant.now())
+        s = dao.session(id) ?: s
         log(EventType.SESSION_ENDED) // must precede the lock
-        val id = s?.id
         s?.let {
             save(it.copy(phase = SessionPhase.ENDED, endedAt = Instant.now(), isLocked = true,
                 focusScore = focusScore(it)))
@@ -262,11 +264,11 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         return NotificationCompat.Builder(this, "track")
             .setSmallIcon(R.drawable.ic_focus)
             .setContentTitle("FocusLock")
-            .setContentText(s?.phase?.name?.replace('_', ' ') ?: "Starting")
+            .setContentText(if (doubt) "DOUBTS" else s?.phase?.name?.replace('_', ' ') ?: "Starting")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open(false))
-            .addAction(0, if (doubt) "Done" else "AI Doubt", service(if (doubt) DONE else DOUBT))
+            .addAction(0, if (doubt) "Done" else "Doubts", service(if (doubt) DONE else DOUBT))
             .addAction(0, "End session", open(true))
             .build()
     }
@@ -275,7 +277,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         prefs.edit().putBoolean("alerted", true).apply()
         notifications.notify(2, NotificationCompat.Builder(this, "alert")
             .setSmallIcon(R.drawable.ic_focus)
-            .setContentTitle("Doubt time is up")
+            .setContentTitle("Doubts time is up")
             .setContentText("Put the phone down to resume studying.")
             .setContentIntent(open(false))
             .addAction(0, "Done", service(DONE))
