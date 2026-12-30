@@ -23,16 +23,19 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-const val DOUBT_LIMIT = 600L
 
 /** session == null means IDLE. */
-data class TrackerState(val session: StudySession? = null, val doubtElapsed: Long = 0)
+data class TrackerState(val session: StudySession? = null, val doubtElapsed: Long = 0, val doubtLimit: Long = 600)
 
 @AndroidEntryPoint
 class StudyTrackingService : LifecycleService(), SensorEventListener {
     @Inject lateinit var dao: SessionDao
 
     private var s: StudySession? = null
+    private val settings by lazy { getSharedPreferences("app", MODE_PRIVATE) }
+    private val haptics get() = settings.getBoolean("haptics_enabled", true)
+    /** Fixed when a doubt starts, so changing the setting cannot rewrite one in progress. */
+    private val limit get() = prefs.getLong("limit", 600)
     private val mutex = Mutex()
     private val prefs by lazy { getSharedPreferences("tracker", MODE_PRIVATE) }
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
@@ -159,7 +162,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
             }
             SessionPhase.DOUBT_SOLVE -> {
                 updateDoubt()
-                if (doubtElapsed() >= DOUBT_LIMIT && !prefs.getBoolean("alerted", false)) timeUp()
+                if (doubtElapsed() >= limit && !prefs.getBoolean("alerted", false)) timeUp()
                 doubtDownSince = if (down) doubtDownSince ?: now else null
                 if (doubtDownSince?.let { now - it > 10_000 } == true) {
                     endDoubt(SessionPhase.STUDYING)
@@ -201,7 +204,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         val elapsed = doubtElapsed()
         save(cur.copy(
             doubtSolveSeconds = prefs.getLong("doubtBase", 0) + elapsed,
-            doubtOvertimeSeconds = prefs.getLong("overBase", 0) + maxOf(elapsed - DOUBT_LIMIT, 0)))
+            doubtOvertimeSeconds = prefs.getLong("overBase", 0) + maxOf(elapsed - limit, 0)))
     }
 
     private suspend fun startDoubt() {
@@ -210,6 +213,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         dao.forgive(id, Instant.now())
         val cur = dao.session(id) ?: return
         prefs.edit().clear()
+            .putLong("limit", settings.getLong("doubt_limit_seconds", 600))
             .putLong("doubtStart", System.currentTimeMillis())
             .putLong("doubtBase", cur.doubtSolveSeconds)
             .putLong("overBase", cur.doubtOvertimeSeconds).apply()
@@ -255,7 +259,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
 
     private fun publish() {
         val doubt = if (s?.phase == SessionPhase.DOUBT_SOLVE) doubtElapsed() else 0
-        mutableState.value = TrackerState(s, doubt)
+        mutableState.value = TrackerState(s, doubt, limit)
         val key = s?.phase?.name ?: return
         if (key != shown) { shown = key; notifications.notify(1, notification()) }
     }
@@ -280,7 +284,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
             .addAction(0, if (doubt) "Done" else "Doubts", service(if (doubt) DONE else DOUBT))
             .addAction(0, "End session", open(true))
         val now = System.currentTimeMillis()
-        val left = DOUBT_LIMIT - if (doubt) doubtElapsed() else 0
+        val left = limit - if (doubt) doubtElapsed() else 0
         val base = when {
             s?.phase == SessionPhase.STUDYING -> now - (s?.activeStudySeconds ?: 0) * 1000
             doubt -> now + left * 1000 // past time once overdue, so it counts up
@@ -297,6 +301,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         notifications.notify(2, NotificationCompat.Builder(this, "alert")
             .setSmallIcon(R.drawable.ic_focus)
             .setContentTitle("Doubts time is up")
+            .setSilent(!haptics)
             .setContentText("Put the phone down to resume studying.")
             .setContentIntent(open(false))
             .addAction(0, "Done", service(DONE))
@@ -306,8 +311,9 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
     }
 
     @Suppress("DEPRECATION")
-    private fun vibrate(ms: Long) = getSystemService(Vibrator::class.java)
-        .vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+    private fun vibrate(ms: Long) {
+        if (haptics) getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
 
     private fun release() {
         ticker?.cancel(); ticker = null
