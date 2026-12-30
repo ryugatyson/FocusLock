@@ -230,6 +230,15 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
     private suspend fun end() {
         val id = s?.id ?: return
         if (s?.phase == SessionPhase.DOUBT_SOLVE) updateDoubt()
+        if ((s?.activeStudySeconds ?: 0) < 60) {
+            dao.deleteDraftEvents(id)
+            dao.deleteDraft(id)
+            sealedId.value = null
+            s = null
+            release()
+            notifications.cancel(2)
+            return
+        }
         // Unlocking just to end the session is not a distraction (same 30 s window as Doubts).
         dao.forgive(id, Instant.now())
         s = dao.session(id) ?: s
@@ -261,7 +270,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
 
     private fun notification(): Notification {
         val doubt = s?.phase == SessionPhase.DOUBT_SOLVE
-        return NotificationCompat.Builder(this, "track")
+        val builder = NotificationCompat.Builder(this, "track")
             .setSmallIcon(R.drawable.ic_focus)
             .setContentTitle("FocusLock")
             .setContentText(if (doubt) "DOUBTS" else s?.phase?.name?.replace('_', ' ') ?: "Starting")
@@ -270,7 +279,17 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
             .setContentIntent(open(false))
             .addAction(0, if (doubt) "Done" else "Doubts", service(if (doubt) DONE else DOUBT))
             .addAction(0, "End session", open(true))
-            .build()
+        val now = System.currentTimeMillis()
+        val left = DOUBT_LIMIT - if (doubt) doubtElapsed() else 0
+        val base = when {
+            s?.phase == SessionPhase.STUDYING -> now - (s?.activeStudySeconds ?: 0) * 1000
+            doubt -> now + left * 1000 // past time once overdue, so it counts up
+            else -> null
+        }
+        if (base == null) builder.setShowWhen(false)
+        else builder.setWhen(base).setShowWhen(true).setUsesChronometer(true)
+            .setChronometerCountDown(doubt && left > 0)
+        return builder.build()
     }
 
     private fun timeUp() {
@@ -283,6 +302,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
             .addAction(0, "Done", service(DONE))
             .build())
         vibrate(1000)
+        notifications.notify(1, notification())
     }
 
     @Suppress("DEPRECATION")
@@ -291,6 +311,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
 
     private fun release() {
         ticker?.cancel(); ticker = null
+        shown = ""
         sensors.unregisterListener(this)
         wakeLock?.let { if (it.isHeld) it.release() }
     }
