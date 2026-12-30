@@ -2,5 +2,5 @@
     <style name="Theme.FocusLock" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/charcoal</item>
     </style>
-    <color name="charcoal">#FF12161C</color>
+    <color name="charcoal">#FF090B0E</color>
 </resources>
