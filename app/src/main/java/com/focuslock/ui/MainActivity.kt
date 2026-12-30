@@ -1,21 +1,16 @@
 package com.focuslock.ui
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color as AndroidColor
-import android.net.Uri
 import android.os.*
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,21 +52,43 @@ class MainActivity : ComponentActivity() {
     private fun App() {
         val state by Tracker.state.collectAsStateWithLifecycle()
         val sealed by Tracker.sealedId.collectAsStateWithLifecycle()
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-        LaunchedEffect(Unit) {
-            if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        var tab by rememberSaveable { mutableStateOf(0) }
+        var opened by rememberSaveable { mutableStateOf<Long?>(null) }
+        val historyList = rememberLazyListState()
+        val prefs = remember { getSharedPreferences("app", MODE_PRIVATE) }
+        var setup by rememberSaveable { mutableStateOf(!prefs.getBoolean("onboarding_done", false)) }
+        var restricted by remember { mutableStateOf(false) }
+        LifecycleResumeEffect(Unit) {
+            restricted = !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+            onPauseOrDispose {}
         }
+        LaunchedEffect(confirmEnd) { if (confirmEnd) { tab = 0; opened = null; setup = false } }
         LaunchedEffect(sealed) { if (sealed != null) confirmEnd = false }
 
-        val id = sealed
+        val id = sealed ?: opened
         if (id != null) {
             val flow = remember(id) { dao.observeSessionWithEvents(id) }
             val data by flow.collectAsStateWithLifecycle(null)
-            BackHandler { Tracker.sealedId.value = null }
-            data?.takeIf { it.session.id == id }?.let { SummaryScreen(it) { Tracker.sealedId.value = null } }
-            return
+            val close: () -> Unit = { if (sealed != null) Tracker.sealedId.value = null else opened = null }
+            BackHandler(onBack = close)
+            data?.takeIf { it.session.id == id }?.let {
+                SummaryScreen(it, if (sealed != null) "Back to Focus" else "Back to History", close)
+            }
+        } else {
+            BackHandler(tab != 0) { tab = 0 }
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+                    when (tab) {
+                        0 -> TimerScreen(state, { Tracker.send(this@MainActivity, it) }, { confirmEnd = true },
+                            restricted) { setup = true }
+                        1 -> AnalyticsScreen(dao)
+                        else -> HistoryScreen(dao, historyList) { opened = it }
+                    }
+                }
+                NavBar(tab) { tab = it }
+            }
+            if (setup) SetupSheet { prefs.edit().putBoolean("onboarding_done", true).apply(); setup = false }
         }
-        TimerScreen(state, { Tracker.send(this, it) }, { confirmEnd = true }) { BatteryCard() }
         if (confirmEnd && state.session != null) AlertDialog(
             onDismissRequest = { confirmEnd = false },
             containerColor = Raised,
@@ -83,29 +100,5 @@ class MainActivity : ComponentActivity() {
                 }
             },
             dismissButton = { TextButton({ confirmEnd = false }) { Text("Keep studying", color = Mist) } })
-    }
-
-    @SuppressLint("BatteryLife")
-    @Composable
-    private fun BatteryCard() {
-        var exempt by remember { mutableStateOf(true) }
-        var dismissed by rememberSaveable { mutableStateOf(false) }
-        LifecycleResumeEffect(Unit) {
-            exempt = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
-            onPauseOrDispose {}
-        }
-        if (exempt || dismissed) return
-        GlassCard(Modifier.fillMaxWidth()) {
-            Micro("HyperOS battery", Amber)
-            Text("Allow background use and turn on Autostart so the timer is not stopped.",
-                color = Mist, fontSize = 13.sp)
-            Row {
-                TextButton({
-                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:$packageName")))
-                }) { Text("Allow") }
-                TextButton({ dismissed = true }) { Text("Dismiss", color = Steel) }
-            }
-        }
     }
 }

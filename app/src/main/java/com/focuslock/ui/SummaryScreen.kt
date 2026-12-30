@@ -21,16 +21,18 @@ import com.focuslock.service.focusScore
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+fun scoreTier(score: Int) = when {
+    score >= 90 -> "Elite" to Emerald
+    score >= 75 -> "Sharp" to Emerald
+    score >= 55 -> "Steady" to Amber
+    else -> "Scattered" to Coral
+}
+
 @Composable
-fun SummaryScreen(data: SessionWithEvents, onBack: () -> Unit) {
+fun SummaryScreen(data: SessionWithEvents, backLabel: String = "Back to Focus", onBack: () -> Unit) {
     val s = data.session
     val score = s.focusScore ?: focusScore(s)
-    val (tier, color) = when {
-        score >= 90 -> "Elite" to Emerald
-        score >= 75 -> "Sharp" to Emerald
-        score >= 55 -> "Steady" to Amber
-        else -> "Scattered" to Coral
-    }
+    val (tier, color) = scoreTier(score)
     val sweep = remember(s.id) { Animatable(0f) }
     LaunchedEffect(s.id) { sweep.animateTo(score / 100f, tween(1100)) }
     val zone = ZoneId.systemDefault()
@@ -39,7 +41,7 @@ fun SummaryScreen(data: SessionWithEvents, onBack: () -> Unit) {
     val events = data.events.filterNot { it.forgiven }.sortedWith(compareBy({ it.occurredAt }, { it.id }))
 
     Scaffold(containerColor = Obsidian, bottomBar = {
-        Box(Modifier.navigationBarsPadding().padding(20.dp, 10.dp)) { PrimaryPill("Back to Focus", Emerald, onBack) }
+        Box(Modifier.navigationBarsPadding().padding(20.dp, 10.dp)) { PrimaryPill(backLabel, Emerald, onBack) }
     }) { inner ->
         LazyColumn(Modifier.fillMaxSize().padding(inner).padding(horizontal = 20.dp)) {
             item {
@@ -67,7 +69,7 @@ fun SummaryScreen(data: SessionWithEvents, onBack: () -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Stat("Study", clock(s.activeStudySeconds), Modifier.weight(1f), "focused")
-                        Stat("Doubt", clock(s.doubtSolveSeconds), Modifier.weight(1f),
+                        Stat("Doubts", clock(s.doubtSolveSeconds), Modifier.weight(1f),
                             "${s.doubtGapCount} gaps · ${clock(s.doubtOvertimeSeconds)} over")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -80,8 +82,8 @@ fun SummaryScreen(data: SessionWithEvents, onBack: () -> Unit) {
             itemsIndexed(events, key = { _, e -> e.id }) { i, e ->
                 val (name, node) = when (e.type) {
                     EventType.STUDY_STARTED -> "Study started" to Emerald
-                    EventType.DOUBT_STARTED -> "Doubt gap started" to Amber
-                    EventType.DOUBT_ENDED -> "Doubt gap ended" to Amber
+                    EventType.DOUBT_STARTED -> "Doubts started" to Amber
+                    EventType.DOUBT_ENDED -> "Doubts ended" to Amber
                     EventType.PICKUP -> "Phone picked up" to Coral
                     EventType.UNLOCK -> "Phone unlocked" to Coral
                     EventType.SESSION_ENDED -> "Session sealed" to Mist

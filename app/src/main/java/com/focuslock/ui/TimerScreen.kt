@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +25,7 @@ import com.focuslock.service.TrackerState
 import com.focuslock.service.StudyTrackingService as Tracker
 
 @Composable
-fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Unit, battery: @Composable () -> Unit) {
+fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Unit, restricted: Boolean, onSettings: () -> Unit) {
     val s = state.session
     val doubt = s?.phase == SessionPhase.DOUBT_SOLVE
     val left = DOUBT_LIMIT - state.doubtElapsed
@@ -34,8 +36,8 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
         SessionPhase.PAUSED_DISTRACTION -> Triple("Paused", "Lock and place flat to resume", Coral)
         SessionPhase.WAITING_FOR_PHONE_DOWN -> Triple("Place flat", "Place phone flat & lock to begin", Mist)
         SessionPhase.DOUBT_SOLVE ->
-            if (over) Triple("Overtime", "Wrap up your doubt", Coral)
-            else Triple("AI Doubt", "Time left for your doubt", Amber)
+            if (over) Triple("Overtime", "Wrap up your doubts", Coral)
+            else Triple("Doubts", "Time left for your doubts", Amber)
         else -> Triple("Ready", "Start, then lock and place flat", Mist)
     }
     val color by animateColorAsState(target, tween(600), label = "state")
@@ -60,6 +62,12 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
                         Micro(label, color)
                     }
                 }
+                IconButton(onSettings) {
+                    Box {
+                        Icon(Icons.Default.Settings, "Setup", tint = Mist)
+                        if (restricted) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(Amber, CircleShape))
+                    }
+                }
             }
         },
         bottomBar = {
@@ -67,8 +75,8 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 when {
                     s == null -> PrimaryPill("Start Focus", Emerald) { onAction(Tracker.START) }
-                    doubt -> PrimaryPill("Done with Doubt", color) { onAction(Tracker.DONE) }
-                    else -> PrimaryPill("AI Doubt", Amber) { onAction(Tracker.DOUBT) }
+                    doubt -> PrimaryPill("Done with Doubts", color) { onAction(Tracker.DONE) }
+                    else -> PrimaryPill("Doubts", Amber) { onAction(Tracker.DOUBT) }
                 }
                 if (s != null) {
                     Spacer(Modifier.height(10.dp))
@@ -81,7 +89,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Spacer(Modifier.height(8.dp))
             ChronographRing(progress, color, over) {
-                Micro(if (doubt) "Doubt" else "Study time")
+                Micro(if (doubt) "Doubts" else "Study time")
                 Text(when {
                     over -> "+" + clock(-left)
                     doubt -> clock(left)
@@ -94,7 +102,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
             if (doubt) GlassCard(Modifier.fillMaxWidth(), color.copy(alpha = 0.4f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Micro(if (over) "Doubt overtime" else "Doubt time left", color)
+                        Micro(if (over) "Doubts overtime" else "Doubts time left", color)
                         Text(if (over) "+" + clock(-left) else clock(left), style = numerals(24.sp))
                     }
                     TextButton({ onAction(Tracker.DONE) }) { Text("Done", color = color) }
@@ -103,9 +111,8 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 Stat("Unlocks", "${s?.unlockCount ?: 0}", Modifier.weight(1f))
                 Stat("Pickups", "${s?.pickupCount ?: 0}", Modifier.weight(1f))
-                Stat("Doubt", clock(s?.doubtSolveSeconds ?: 0), Modifier.weight(1f))
+                Stat("Doubts", clock(s?.doubtSolveSeconds ?: 0), Modifier.weight(1f))
             }
-            battery()
             Spacer(Modifier.height(4.dp))
         }
     }
