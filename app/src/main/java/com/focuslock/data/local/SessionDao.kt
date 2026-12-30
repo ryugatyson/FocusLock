@@ -11,6 +11,8 @@ abstract class SessionDao {
     abstract suspend fun deleteDraftEvents(id: Long)
     @Query("DELETE FROM study_sessions WHERE id = :id AND isLocked = 0")
     abstract suspend fun deleteDraft(id: Long)
+    @Query("SELECT DISTINCT startDate FROM study_sessions WHERE isLocked = 1 ORDER BY startDate DESC")
+    abstract fun observeStudyDates(): kotlinx.coroutines.flow.Flow<List<java.time.LocalDate>>
     @Insert abstract suspend fun insertSession(session: StudySession): Long
     @Update abstract suspend fun updateSession(session: StudySession)
     @Insert abstract suspend fun insertEvent(event: SessionEvent): Long
