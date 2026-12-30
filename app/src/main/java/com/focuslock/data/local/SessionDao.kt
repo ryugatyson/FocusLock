@@ -7,6 +7,10 @@ import java.time.LocalDate
 
 @Dao
 abstract class SessionDao {
+    @Query("DELETE FROM session_events WHERE sessionId = :id")
+    abstract suspend fun deleteDraftEvents(id: Long)
+    @Query("DELETE FROM study_sessions WHERE id = :id AND isLocked = 0")
+    abstract suspend fun deleteDraft(id: Long)
     @Insert abstract suspend fun insertSession(session: StudySession): Long
     @Update abstract suspend fun updateSession(session: StudySession)
     @Insert abstract suspend fun insertEvent(event: SessionEvent): Long
