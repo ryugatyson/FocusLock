@@ -43,6 +43,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
     private var liftedSince: Long? = null
     private var doubtDownSince: Long? = null
     private var last: FloatArray? = null
+    private var flatNow = true
     private var lastTick = 0L
     private var carryMs = 0L
     private var shown = ""
@@ -51,6 +52,8 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         override fun onReceive(context: Context, intent: Intent) = act {
             val phase = s?.phase
             if (phase == SessionPhase.STUDYING || phase == SessionPhase.PAUSED_DISTRACTION) {
+                // A fast fingerprint unlock can beat the 1.5 s lift timer.
+                if (phase == SessionPhase.STUDYING && !flatNow) distract(EventType.PICKUP)
                 distract(EventType.UNLOCK)
             }
         }
@@ -99,6 +102,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         val new = StudySession(startedAt = now, startDate = LocalDate.now())
         s = new.copy(id = dao.insertSession(new))
         prefs.edit().clear().apply()
+        sealedId.value = null
     }
 
     private suspend fun restore() {
@@ -128,6 +132,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         last = e.values.clone()
         val now = SystemClock.elapsedRealtime()
         val flat = abs(z) > 8.8f && abs(x) < 2.5f && abs(y) < 2.5f
+        flatNow = flat
         downSince = if (flat && moved < 0.6f) downSince ?: now else null
         liftedSince = if (!flat || moved > 2.5f) liftedSince ?: now else null
     }
@@ -226,7 +231,12 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         if (s == null) return
         if (s?.phase == SessionPhase.DOUBT_SOLVE) updateDoubt()
         log(EventType.SESSION_ENDED) // must precede the lock
-        s?.let { save(it.copy(phase = SessionPhase.ENDED, endedAt = Instant.now(), isLocked = true)) }
+        val id = s?.id
+        s?.let {
+            save(it.copy(phase = SessionPhase.ENDED, endedAt = Instant.now(), isLocked = true,
+                focusScore = focusScore(it)))
+        }
+        sealedId.value = id
         s = null
         release()
         notifications.cancel(2)
@@ -297,6 +307,8 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         const val RESTORE = "restore"
         private val mutableState = MutableStateFlow(TrackerState())
         val state = mutableState.asStateFlow()
+        /** The session just sealed; the UI shows its summary until dismissed. */
+        val sealedId = MutableStateFlow<Long?>(null)
 
         fun send(context: Context, action: String) = ContextCompat.startForegroundService(
             context, Intent(context, StudyTrackingService::class.java).setAction(action))
