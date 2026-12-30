@@ -1,112 +1,111 @@
 package com.focuslock.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.*
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.focuslock.data.local.SessionPhase
-import com.focuslock.service.DOUBT_LIMIT
+import com.focuslock.data.local.SessionDao
 import com.focuslock.service.StudyTrackingService as Tracker
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var dao: SessionDao
     private var confirmEnd by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        confirmEnd = intent.getBooleanExtra("confirmEnd", false)
+        val bars = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
+        readIntent(intent)
         Tracker.send(this, Tracker.RESTORE)
-        setContent {
-            MaterialTheme(darkColorScheme(background = Color(0xFF121416), surface = Color(0xFF121416))) {
-                Scaffold { inner -> Screen(Modifier.padding(inner).consumeWindowInsets(inner).safeDrawingPadding()) }
-            }
-        }
+        setContent { FocusTheme { Box(Modifier.fillMaxSize().background(Obsidian)) { App() } } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra("confirmEnd", false)) confirmEnd = true
+        readIntent(intent)
     }
 
-    private fun time(t: Long) = "%02d:%02d:%02d".format(t / 3600, t / 60 % 60, t % 60)
+    /** Consume the extra so rotation does not reopen the dialog. */
+    private fun readIntent(intent: Intent) {
+        if (intent.getBooleanExtra("confirmEnd", false)) confirmEnd = true
+        intent.removeExtra("confirmEnd")
+    }
 
     @Composable
-    private fun Screen(modifier: Modifier) {
+    private fun App() {
         val state by Tracker.state.collectAsStateWithLifecycle()
-        val s = state.session
+        val sealed by Tracker.sealedId.collectAsStateWithLifecycle()
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         LaunchedEffect(Unit) {
             if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val color = when (s?.phase) {
-            SessionPhase.STUDYING -> Color(0xFF34D399)
-            SessionPhase.DOUBT_SOLVE -> Color(0xFFFBBF24)
-            SessionPhase.PAUSED_DISTRACTION -> Color(0xFFFF7F6E)
-            else -> Color.White
-        }
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(s?.phase?.name?.replace('_', ' ') ?: "IDLE", color = color,
-                style = MaterialTheme.typography.headlineSmall)
-            Text(time(s?.activeStudySeconds ?: 0), color = color,
-                style = MaterialTheme.typography.displayMedium)
-            if (s?.phase == SessionPhase.DOUBT_SOLVE) {
-                val left = DOUBT_LIMIT - state.doubtElapsed
-                Text(if (left >= 0) "Doubt left ${time(left)}" else "Overtime ${time(-left)}", color = color)
-            }
-            Text("Doubt total ${time(s?.doubtSolveSeconds ?: 0)}, overtime ${time(s?.doubtOvertimeSeconds ?: 0)}")
-            Text("Gaps ${s?.doubtGapCount ?: 0}   Unlocks ${s?.unlockCount ?: 0}   Pickups ${s?.pickupCount ?: 0}")
+        LaunchedEffect(sealed) { if (sealed != null) confirmEnd = false }
 
-            if (s == null) Action("Start session") { Tracker.send(this@MainActivity, Tracker.START) }
-            else {
-                if (s.phase == SessionPhase.DOUBT_SOLVE)
-                    Action("Done") { Tracker.send(this@MainActivity, Tracker.DONE) }
-                else Action("AI Doubt") { Tracker.send(this@MainActivity, Tracker.DOUBT) }
-                Action("End session") { confirmEnd = true }
-            }
-
-            val exempt = getSystemService(PowerManager::class.java)
-                .isIgnoringBatteryOptimizations(packageName)
-            if (!exempt) {
-                Text("HyperOS may stop the timer in the background. Allow unrestricted battery use, " +
-                    "and also turn on Autostart for FocusLock in the app's settings.")
-                OutlinedButton(onClick = {
-                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:$packageName")))
-                }) { Text("Allow background use") }
-            }
+        val id = sealed
+        if (id != null) {
+            val flow = remember(id) { dao.observeSessionWithEvents(id) }
+            val data by flow.collectAsStateWithLifecycle(null)
+            BackHandler { Tracker.sealedId.value = null }
+            data?.takeIf { it.session.id == id }?.let { SummaryScreen(it) { Tracker.sealedId.value = null } }
+            return
         }
-        if (confirmEnd && s != null) AlertDialog(
+        TimerScreen(state, { Tracker.send(this, it) }, { confirmEnd = true }) { BatteryCard() }
+        if (confirmEnd && state.session != null) AlertDialog(
             onDismissRequest = { confirmEnd = false },
+            containerColor = Raised,
             title = { Text("End session?") },
-            text = { Text("It will be locked and cannot be edited or deleted.") },
+            text = { Text("It will be locked and cannot be edited or deleted.", color = Mist) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmEnd = false
-                    Tracker.send(this@MainActivity, Tracker.END)
-                }) { Text("End and lock") }
+                TextButton({ confirmEnd = false; Tracker.send(this, Tracker.END) }) {
+                    Text("End and lock", color = Coral)
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Keep studying") } })
+            dismissButton = { TextButton({ confirmEnd = false }) { Text("Keep studying", color = Mist) } })
     }
 
+    @SuppressLint("BatteryLife")
     @Composable
-    private fun Action(label: String, onClick: () -> Unit) =
-        Button(onClick, Modifier.fillMaxWidth()) { Text(label) }
+    private fun BatteryCard() {
+        var exempt by remember { mutableStateOf(true) }
+        var dismissed by rememberSaveable { mutableStateOf(false) }
+        LifecycleResumeEffect(Unit) {
+            exempt = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+            onPauseOrDispose {}
+        }
+        if (exempt || dismissed) return
+        GlassCard(Modifier.fillMaxWidth()) {
+            Micro("HyperOS battery", Amber)
+            Text("Allow background use and turn on Autostart so the timer is not stopped.",
+                color = Mist, fontSize = 13.sp)
+            Row {
+                TextButton({
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:$packageName")))
+                }) { Text("Allow") }
+                TextButton({ dismissed = true }) { Text("Dismiss", color = Steel) }
+            }
+        }
+    }
 }
