@@ -63,6 +63,7 @@ fun AnalyticsScreen(dao: SessionDao) {
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp, 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GoalsHeader(dao)
         Row(Modifier.fillMaxWidth().clip(CircleShape).background(Glass).padding(4.dp)) {
             listOf("Week", "Month", "Year").forEachIndexed { i, name ->
                 Box(Modifier.weight(1f).clip(CircleShape).background(if (mode == i) Emerald else Glass)

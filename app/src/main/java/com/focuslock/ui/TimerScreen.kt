@@ -20,7 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.focuslock.data.local.SessionPhase
-import com.focuslock.service.DOUBT_LIMIT
 import com.focuslock.service.TrackerState
 import com.focuslock.service.StudyTrackingService as Tracker
 
@@ -28,7 +27,7 @@ import com.focuslock.service.StudyTrackingService as Tracker
 fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Unit, restricted: Boolean, onSettings: () -> Unit) {
     val s = state.session
     val doubt = s?.phase == SessionPhase.DOUBT_SOLVE
-    val left = DOUBT_LIMIT - state.doubtElapsed
+    val left = state.doubtLimit - state.doubtElapsed
     val over = doubt && left <= 0
     val study = s?.activeStudySeconds ?: 0
     val (label, caption, target) = when (s?.phase) {
@@ -45,7 +44,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
         0.3f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "alpha")
     val progress = when {
         over -> 1f
-        doubt -> left.toFloat() / DOUBT_LIMIT
+        doubt -> left.toFloat() / state.doubtLimit
         else -> (study % 3600) / 3600f
     }
 
@@ -53,7 +52,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(20.dp, 14.dp),
                 Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("FOCUSLOCK", color = Color.White, fontSize = 14.sp, letterSpacing = 4.sp,
+                Text("FOCUSLOCK", color = Ink, fontSize = 14.sp, letterSpacing = 4.sp,
                     fontWeight = FontWeight.SemiBold)
                 Surface(shape = CircleShape, color = Glass, border = BorderStroke(1.dp, Hairline)) {
                     Row(Modifier.padding(12.dp, 7.dp), verticalAlignment = Alignment.CenterVertically) {

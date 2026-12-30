@@ -64,11 +64,12 @@ fun SetupSheet(db: FocusDatabase, active: Boolean, onDone: () -> Unit) {
         if (!granted) context.appInfo()
     }
 
-    ModalBottomSheet(onDone, containerColor = Raised, contentColor = androidx.compose.ui.graphics.Color.White,
+    ModalBottomSheet(onDone, containerColor = Raised, contentColor = Ink,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Settings & setup", style = numerals(24.sp))
+            ThemeCard()
             GlassCard(Modifier.fillMaxWidth()) {
                 Micro(if (notify) "1 · Notifications · On" else "1 · Notifications · Off",
                     if (notify) Emerald else Amber)
@@ -93,6 +94,7 @@ fun SetupSheet(db: FocusDatabase, active: Boolean, onDone: () -> Unit) {
                 Text("Switch on FocusLock in the Autostart list.", color = Mist, fontSize = 13.sp)
                 TextButton({ context.autostart() }) { Text("Enable Autostart") }
             }
+            GoalCards()
             var confirm by remember { mutableStateOf(false) }
             var typed by remember { mutableStateOf("") }
             var status by remember { mutableStateOf("") }

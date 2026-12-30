@@ -29,7 +29,7 @@ fun ChronographRing(progress: Float, color: Color, pulse: Boolean, content: @Com
                 val angle = i * PI.toFloat() / 30
                 val dir = Offset(sin(angle), -cos(angle))
                 val major = i % 5 == 0
-                drawLine(Color.White.copy(alpha = if (major) 0.32f else 0.12f),
+                drawLine(Ink.copy(alpha = if (major) 0.32f else 0.12f),
                     center + dir * (r - if (major) 10.dp.toPx() else 6.dp.toPx()), center + dir * r, 1.dp.toPx())
             }
             val arc = r - 22.dp.toPx()

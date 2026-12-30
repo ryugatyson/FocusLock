@@ -31,11 +31,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-        enableEdgeToEdge(bars, bars)
+        darkTheme = getSharedPreferences("app", MODE_PRIVATE).getBoolean("dark_theme", true)
+        applyBars()
         readIntent(intent)
         Tracker.send(this, Tracker.RESTORE)
-        setContent { FocusTheme { Box(Modifier.fillMaxSize().background(Obsidian)) { App() } } }
+        setContent { FocusTheme { LaunchedEffect(darkTheme) { applyBars() }; Box(Modifier.fillMaxSize().background(Obsidian)) { App() } } }
+    }
+
+    private fun applyBars() {
+        val clear = AndroidColor.TRANSPARENT
+        val bars = if (darkTheme) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(bars, bars)
     }
 
     override fun onNewIntent(intent: Intent) {
