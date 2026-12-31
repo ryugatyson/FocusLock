@@ -101,6 +101,7 @@ fun SetupSheet(db: FocusDatabase, active: Boolean, onDone: () -> Unit) {
             val scope = rememberCoroutineScope()
             GlassCard(Modifier.fillMaxWidth()) {
                 Micro("Data & Danger Zone", Mist)
+                ExportButtons(db.sessionDao())
                 TextButton({ typed = ""; confirm = true }, enabled = !active) {
                     Text("Reset All History")
                 }

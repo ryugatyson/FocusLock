@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         applyBars()
         readIntent(intent)
         Tracker.send(this, Tracker.RESTORE)
-        setContent { FocusTheme { LaunchedEffect(darkTheme) { applyBars() }; Box(Modifier.fillMaxSize().background(Obsidian)) { App() } } }
+        setContent { FocusTheme { LaunchedEffect(darkTheme) { applyBars() }; Box(Modifier.fillMaxSize().background(Obsidian)) { if (demoOn) DemoHost() else App() } } }
     }
 
     private fun applyBars() {
