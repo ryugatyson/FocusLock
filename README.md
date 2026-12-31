@@ -1,8 +1,10 @@
-# FocusLock
-
-> **Put the phone down. Lock the screen. Let the clock run.**
-
-FocusLock is a strict, native Android study tracker built in Kotlin and Jetpack Compose. It tracks genuine study time using motion and screen-lock signals, counts phone pickups and unlocks, supports flexible **Doubts** breaks, tracks upcoming exams and daily targets, and seals completed logs at the database level.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="screenshots/logo-light.png" />
+    <img src="screenshots/logo-dark.png" width="420" alt="FocusLock" />
+  </picture>
+</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Version-v1.x-34D399?style=flat-square" alt="Version v1.x" />
@@ -12,7 +14,11 @@ FocusLock is a strict, native Android study tracker built in Kotlin and Jetpack 
   <img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT License" />
 </p>
 
----
+<p align="center">
+  <strong>Put the phone down. Lock the screen. Let the clock run.</strong>
+</p>
+
+FocusLock is a strict, native Android study tracker built in Kotlin and Jetpack Compose. It tracks genuine study time using motion and screen-lock signals, counts phone pickups and unlocks, supports flexible **Doubts** breaks, tracks upcoming exams and daily targets, and seals completed logs at the database level.
 
 ## Download
 
