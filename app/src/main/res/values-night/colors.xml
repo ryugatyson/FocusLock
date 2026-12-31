@@ -1,0 +1,10 @@
+<resources>
+    <color name="n_text">#FFF8FAFC</color>
+    <color name="n_muted">#FFA7B0BE</color>
+    <color name="n_emerald">#FF34D399</color>
+    <color name="n_amber">#FFFBBF24</color>
+    <color name="n_coral">#FFFF7F6E</color>
+    <color name="n_emerald_fill">#2634D399</color>
+    <color name="n_amber_fill">#26FBBF24</color>
+    <color name="n_neutral_fill">#24FFFFFF</color>
+</resources>
