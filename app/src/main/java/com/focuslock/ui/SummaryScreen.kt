@@ -1,5 +1,8 @@
 package com.focuslock.ui
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -40,8 +43,22 @@ fun SummaryScreen(data: SessionWithEvents, backLabel: String = "Back to Focus", 
     val time = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(zone)
     val events = data.events.filterNot { it.forgiven }.sortedWith(compareBy({ it.occurredAt }, { it.id }))
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
+
     Scaffold(containerColor = Obsidian, bottomBar = {
-        Box(Modifier.navigationBarsPadding().padding(20.dp, 10.dp)) { PrimaryPill(backLabel, Emerald, onBack) }
+        Row(Modifier.navigationBarsPadding().padding(20.dp, 10.dp), Arrangement.spacedBy(10.dp)) {
+            OutlinedButton({
+                sharing = true
+                scope.launch {
+                    runCatching { shareSession(context, s, score, tier, color) }
+                        .onFailure { Toast.makeText(context, "Could not share the card.", Toast.LENGTH_SHORT).show() }
+                    sharing = false
+                }
+            }, Modifier.height(58.dp), enabled = !sharing) { Text("Share", color = Ink) }
+            Box(Modifier.weight(1f)) { PrimaryPill(backLabel, Emerald, onBack) }
+        }
     }) { inner ->
         LazyColumn(Modifier.fillMaxSize().padding(inner).padding(horizontal = 20.dp)) {
             item {

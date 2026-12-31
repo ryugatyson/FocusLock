@@ -128,7 +128,7 @@ fun SetupSheet(db: FocusDatabase, active: Boolean, onDone: () -> Unit) {
                 },
                 dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
             PrimaryPill("Done", Emerald, onDone)
-            Text("FocusLock v1.1", Modifier.align(Alignment.CenterHorizontally), color = Steel, fontSize = 12.sp)
+            Text("FocusLock v1.2", Modifier.align(Alignment.CenterHorizontally), color = Steel, fontSize = 12.sp)
         }
     }
 }

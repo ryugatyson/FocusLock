@@ -36,7 +36,7 @@ private fun csv(all: List<SessionWithEvents>): String {
         .joinToString("\n")
 }
 
-private fun json(all: List<SessionWithEvents>) = JSONObject().put("app", "FocusLock v1.1")
+private fun json(all: List<SessionWithEvents>) = JSONObject().put("app", "FocusLock v1.2")
     .put("sessions", JSONArray(all.map { row ->
         JSONObject().apply { fields(row.session).forEach { put(it.first, it.second ?: JSONObject.NULL) } }
             .put("events", JSONArray(row.events.sortedBy { it.occurredAt }.map {

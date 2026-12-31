@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import org.json.JSONArray
 
-private val DEFAULTS = listOf("Maths", "Physics", "Chemistry", "Coding", "General")
+private val DEFAULTS = listOf("Physics", "Chemistry", "Mathematics", "Biology", "English", "Sanskrit", "French", "Kannada", "Hindi")
 
 @Composable
 fun SubjectTag(name: String) =
@@ -31,7 +31,13 @@ fun SubjectPicker() {
             runCatching { JSONArray(saved).let { a -> List(a.length()) { a.getString(it) } } }.getOrNull()
         } ?: DEFAULTS)
     }
-    var selected by remember { mutableStateOf(prefs.getString("selected_subject", "").orEmpty()) }
+    // A pick that is no longer listed (such as "General" from v1.1) falls back to None.
+    var selected by remember {
+        val saved = prefs.getString("selected_subject", "").orEmpty()
+        val valid = if (saved in subjects) saved else ""
+        if (valid != saved) prefs.edit().putString("selected_subject", valid).apply()
+        mutableStateOf(valid)
+    }
     var editing by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     fun select(name: String) { selected = name; prefs.edit().putString("selected_subject", name).apply() }
@@ -44,7 +50,7 @@ fun SubjectPicker() {
         Arrangement.spacedBy(6.dp)) {
         FilterChip(selected.isEmpty(), { select("") }, { Text("None") })
         subjects.forEach { FilterChip(selected == it, { select(it) }, { Text(it) }) }
-        AssistChip({ typed = ""; editing = true }, { Text("+ Add") })
+        AssistChip({ typed = ""; editing = true }, { Text("+") })
     }
 
     if (editing) {
@@ -68,6 +74,11 @@ fun SubjectPicker() {
                     }
                 }
             },
-            confirmButton = { TextButton({ editing = false }) { Text("Done") } })
+            confirmButton = { TextButton({ editing = false }) { Text("Done") } },
+            dismissButton = {
+                TextButton({ store(DEFAULTS); if (selected !in DEFAULTS) select("") }) {
+                    Text("Reset defaults", color = Mist)
+                }
+            })
     }
 }
