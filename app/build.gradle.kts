@@ -13,8 +13,8 @@ android {
         applicationId = "com.focuslock"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     // CI sets DEBUG_KEYSTORE_PATH when a stable key is stored as a GitHub secret.
     System.getenv("DEBUG_KEYSTORE_PATH")?.let { path ->
@@ -25,7 +25,12 @@ android {
             keyPassword = "android"
         }
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes { release {
+            isMinifyEnabled = false
+            // Same key as earlier builds, so the release APK installs over them.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
