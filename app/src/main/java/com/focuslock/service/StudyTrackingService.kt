@@ -5,6 +5,9 @@ import android.content.*
 import android.content.pm.ServiceInfo
 import android.hardware.*
 import android.os.*
+import android.text.format.DateUtils
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -64,10 +67,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
 
     override fun onCreate() {
         super.onCreate()
-        notifications.createNotificationChannel(
-            NotificationChannel("track", "Study timer", NotificationManager.IMPORTANCE_LOW))
-        notifications.createNotificationChannel(
-            NotificationChannel("alert", "Doubts time up", NotificationManager.IMPORTANCE_HIGH))
+        createChannels()
         // USER_PRESENT is a protected broadcast sent from outside this app.
         ContextCompat.registerReceiver(this, unlockReceiver,
             IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
@@ -88,6 +88,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
                 END -> end()
             }
             if (s == null) {
+                restoreDnd()
                 ServiceCompat.stopForeground(this@StudyTrackingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
             } else run()
@@ -101,6 +102,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
     }
 
     private suspend fun start() {
+        restoreDnd() // before prefs are cleared
         val now = Instant.now()
         val new = StudySession(startedAt = now, startDate = LocalDate.now())
         s = new.copy(id = dao.insertSession(new))
@@ -180,6 +182,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
 
     private suspend fun study() {
         move(SessionPhase.STUDYING)
+        applyDnd()
         log(EventType.STUDY_STARTED)
         liftedSince = null
         carryMs = 0
@@ -216,6 +219,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         val picked = intent?.getLongExtra("limit", 0) ?: 0
         if (picked > 0) settings.edit().putLong("doubt_limit_seconds", picked).apply()
         val cur = dao.session(id) ?: return
+        restoreDnd() // before prefs are cleared
         prefs.edit().clear()
             .putLong("limit", settings.getLong("doubt_limit_seconds", 600))
             .putLong("doubtStart", System.currentTimeMillis())
@@ -262,9 +266,11 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
     }
 
     private fun publish() {
-        val doubt = if (s?.phase == SessionPhase.DOUBT_SOLVE) doubtElapsed() else 0
+        val doubt = if (s?.phase == SessionPhase.DOUBT_SOLVE) doubtElapsed() else 0L
         mutableState.value = TrackerState(s, doubt, limit)
-        val key = s?.phase?.name ?: return
+        val cur = s ?: return
+        val over = cur.phase == SessionPhase.DOUBT_SOLVE && doubt >= limit
+        val key = "${cur.phase}|${cur.unlockCount}|${cur.pickupCount}|$over"
         if (key != shown) { shown = key; notifications.notify(1, notification()) }
     }
 
@@ -276,52 +282,133 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    private fun createChannels() {
+        fun channel(id: String, name: String, importance: Int, setup: NotificationChannel.() -> Unit) =
+            notifications.createNotificationChannel(NotificationChannel(id, name, importance).apply(setup))
+        channel("track_live", "Live study timer", NotificationManager.IMPORTANCE_DEFAULT) {
+            setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        channel("alert_sound", "Doubts time up (sound)", NotificationManager.IMPORTANCE_HIGH) { enableVibration(true) }
+        channel("alert_vibrate", "Doubts time up (vibrate)", NotificationManager.IMPORTANCE_HIGH) {
+            setSound(null, null); enableVibration(true)
+        }
+        channel("alert_silent", "Doubts time up (silent)", NotificationManager.IMPORTANCE_HIGH) {
+            setSound(null, null); enableVibration(false)
+        }
+        listOf("track", "alert").forEach { runCatching { notifications.deleteNotificationChannel(it) } }
+    }
+
+    private fun card(): RemoteViews {
+        val v = RemoteViews(packageName, R.layout.notification_timer)
+        val phase = s?.phase
+        val doubt = phase == SessionPhase.DOUBT_SOLVE
+        val studied = s?.activeStudySeconds ?: 0L
+        val left = if (doubt) limit - doubtElapsed() else 0L
+        val over = doubt && left <= 0
+        v.setImageViewResource(R.id.notif_icon, when {
+            over -> R.drawable.ic_n_hourglass_over
+            doubt -> R.drawable.ic_n_hourglass
+            phase == SessionPhase.PAUSED_DISTRACTION -> R.drawable.ic_n_pause
+            else -> R.drawable.ic_n_timer
+        })
+        val live = doubt || phase == SessionPhase.STUDYING
+        v.setViewVisibility(R.id.notif_chronometer, if (live) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.notif_static_time, if (live) View.GONE else View.VISIBLE)
+        if (live) {
+            val now = SystemClock.elapsedRealtime()
+            v.setChronometerCountDown(R.id.notif_chronometer, doubt && !over)
+            v.setChronometer(R.id.notif_chronometer,
+                if (doubt) now + left * 1000 else now - studied * 1000,
+                if (over) "+%s" else null, true)
+        } else v.setTextViewText(R.id.notif_static_time, DateUtils.formatElapsedTime(studied))
+        v.setTextViewText(R.id.notif_status, status())
+        v.setImageViewResource(R.id.notif_doubt, if (doubt) R.drawable.ic_n_done else R.drawable.ic_n_hourglass)
+        v.setInt(R.id.notif_doubt, "setBackgroundResource",
+            if (doubt) R.drawable.bg_n_emerald else R.drawable.bg_n_amber)
+        v.setContentDescription(R.id.notif_doubt, if (doubt) "Done" else "Doubts")
+        v.setOnClickPendingIntent(R.id.notif_doubt, service(if (doubt) DONE else DOUBT))
+        v.setOnClickPendingIntent(R.id.notif_end, open(true))
+        return v
+    }
+
+    private fun status(): String {
+        val cur = s ?: return "Starting"
+        return when (cur.phase) {
+            SessionPhase.STUDYING ->
+                if (cur.unlockCount == 0 && cur.pickupCount == 0) "Studying · No distractions"
+                else "Studying · ${cur.unlockCount}u · ${cur.pickupCount}p"
+            SessionPhase.PAUSED_DISTRACTION -> "Paused · Lock & place flat"
+            SessionPhase.WAITING_FOR_PHONE_DOWN -> "Place flat & lock to start"
+            SessionPhase.DOUBT_SOLVE ->
+                if (doubtElapsed() >= limit) "Doubts overtime" else "Doubts · ${limit / 60}m timer"
+            SessionPhase.ENDED -> "Session ended"
+        }
+    }
+
     private fun notification(): Notification {
-        val doubt = s?.phase == SessionPhase.DOUBT_SOLVE
-        val builder = NotificationCompat.Builder(this, "track")
+        val card = card()
+        return NotificationCompat.Builder(this, "track_live")
             .setSmallIcon(R.drawable.ic_focus)
             .setContentTitle("FocusLock")
-            .setContentText(if (doubt) "DOUBTS" else s?.phase?.name?.replace('_', ' ') ?: "Starting")
+            .setContentText(status())
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(card)
+            .setCustomBigContentView(card)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open(false))
-            .addAction(0, if (doubt) "Done" else "Doubts", service(if (doubt) DONE else DOUBT))
-            .addAction(0, "End session", open(true))
-        val now = System.currentTimeMillis()
-        val left = limit - if (doubt) doubtElapsed() else 0
-        val base = when {
-            s?.phase == SessionPhase.STUDYING -> now - (s?.activeStudySeconds ?: 0) * 1000
-            doubt -> now + left * 1000 // past time once overdue, so it counts up
-            else -> null
-        }
-        if (base == null) builder.setShowWhen(false)
-        else builder.setWhen(base).setShowWhen(true).setUsesChronometer(true)
-            .setChronometerCountDown(doubt && left > 0)
-        return builder.build()
+            .build()
     }
 
     private fun timeUp() {
         prefs.edit().putBoolean("alerted", true).apply()
-        notifications.notify(2, NotificationCompat.Builder(this, "alert")
+        val mode = settings.getString("doubt_alert_mode", "sound") ?: "sound"
+        notifications.notify(2, NotificationCompat.Builder(this, "alert_$mode")
             .setSmallIcon(R.drawable.ic_focus)
             .setContentTitle("Doubts time is up")
-            .setSilent(!haptics)
             .setContentText("Put the phone down to resume studying.")
             .setContentIntent(open(false))
             .addAction(0, "Done", service(DONE))
             .build())
-        vibrate(1000)
+        if (mode != "silent") buzz(1000)
         notifications.notify(1, notification())
     }
 
-    @Suppress("DEPRECATION")
-    private fun vibrate(ms: Long) {
-        if (haptics) getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+    /** Only from "all notifications on", so a DND the user set themselves is never touched. */
+    private fun applyDnd() {
+        if (!settings.getBoolean("auto_dnd_enabled", false) || prefs.contains("dnd_saved")) return
+        runCatching {
+            if (!notifications.isNotificationPolicyAccessGranted) return
+            val old = notifications.currentInterruptionFilter
+            if (old != NotificationManager.INTERRUPTION_FILTER_ALL) return
+            prefs.edit().putInt("dnd_saved", old).commit()
+            notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        }
     }
+
+    private fun restoreDnd() {
+        if (!prefs.contains("dnd_saved")) return
+        runCatching {
+            notifications.setInterruptionFilter(
+                prefs.getInt("dnd_saved", NotificationManager.INTERRUPTION_FILTER_ALL))
+            prefs.edit().remove("dnd_saved").commit()
+        }
+    }
+
+    private fun vibrate(ms: Long) { if (haptics) buzz(ms) }
+
+    @Suppress("DEPRECATION")
+    private fun buzz(ms: Long) = getSystemService(Vibrator::class.java)
+        .vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
 
     private fun release() {
         ticker?.cancel(); ticker = null
         shown = ""
+        restoreDnd()
         sensors.unregisterListener(this)
         wakeLock?.let { if (it.isHeld) it.release() }
     }
