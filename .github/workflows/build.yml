@@ -1,4 +1,4 @@
-name: Build debug APK
+name: Build release APK
 
 on:
   push:
@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -42,10 +46,27 @@ jobs:
           fi
 
       - name: Build
-        run: gradle assembleDebug --stacktrace --console=plain
+        run: gradle assembleRelease --stacktrace --console=plain
+
+      - name: Name APK
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/release/app-release.apk "FocusLock-v${VERSION}.apk"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7
         with:
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: FocusLock-v${{ env.VERSION }}.apk
           archive: false
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${VERSION}" > /dev/null 2>&1; then
+            gh release upload "v${VERSION}" "FocusLock-v${VERSION}.apk" --clobber
+          else
+            gh release create "v${VERSION}" "FocusLock-v${VERSION}.apk" --title "FocusLock v${VERSION}" --generate-notes
+          fi
