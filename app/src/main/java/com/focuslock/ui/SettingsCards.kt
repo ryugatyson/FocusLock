@@ -1,6 +1,11 @@
 package com.focuslock.ui
 
+import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.focuslock.service.StreakReminder
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -58,6 +63,66 @@ fun HapticsCard() {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text("Vibration / Haptics")
             Switch(on, { on = it; prefs.edit().putBoolean("haptics_enabled", it).apply() })
+        }
+    }
+}
+
+@Composable
+fun DoubtAlertCard() {
+    val prefs = LocalContext.current.getSharedPreferences("app", Context.MODE_PRIVATE)
+    var mode by remember { mutableStateOf(prefs.getString("doubt_alert_mode", "sound")) }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text("Doubts Time-Up Alert")
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+            listOf("sound" to "Sound + Vibrate", "vibrate" to "Vibrate", "silent" to "Silent").forEach { (key, label) ->
+                FilterChip(mode == key, { mode = key; prefs.edit().putString("doubt_alert_mode", key).apply() },
+                    { Text(label) })
+            }
+        }
+    }
+}
+
+@Composable
+fun AutoDndCard() {
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+    val manager = context.getSystemService(NotificationManager::class.java)
+    var on by remember { mutableStateOf(prefs.getBoolean("auto_dnd_enabled", false)) }
+    var granted by remember { mutableStateOf(manager.isNotificationPolicyAccessGranted) }
+    LifecycleResumeEffect(Unit) { granted = manager.isNotificationPolicyAccessGranted; onPauseOrDispose {} }
+    fun ask() {
+        runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text("Auto Do Not Disturb")
+            Switch(on, {
+                on = it; prefs.edit().putBoolean("auto_dnd_enabled", it).apply()
+                if (it && !granted) ask()
+            })
+        }
+        Text("Silences incoming notifications while studying; restores on Doubts or End.", color = Mist, fontSize = 13.sp)
+        if (on && !granted) TextButton({ ask() }) { Text("Permission still off · Grant access", color = Amber) }
+    }
+}
+
+@Composable
+fun StreakCard() {
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+    var on by remember { mutableStateOf(prefs.getBoolean("reminder_enabled", false)) }
+    var hour by remember { mutableStateOf(prefs.getInt("reminder_hour", 20)) }
+    fun save() {
+        prefs.edit().putBoolean("reminder_enabled", on).putInt("reminder_hour", hour).apply()
+        StreakReminder.schedule(context)
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text("Daily Streak Reminder")
+            Switch(on, { on = it; save() })
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+            (19..22).forEach { FilterChip(hour == it, { hour = it; save() }, { Text("${it - 12} PM") }) }
         }
     }
 }

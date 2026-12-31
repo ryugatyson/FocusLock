@@ -54,7 +54,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(20.dp, 14.dp),
                 Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("FOCUSLOCK", Modifier.demoTap(), color = Ink, fontSize = 14.sp, letterSpacing = 4.sp,
+                Text("FOCUSLOCK", color = Ink, fontSize = 14.sp, letterSpacing = 4.sp,
                     fontWeight = FontWeight.SemiBold)
                 Surface(shape = CircleShape, color = Glass, border = BorderStroke(1.dp, Hairline)) {
                     Row(Modifier.padding(12.dp, 7.dp), verticalAlignment = Alignment.CenterVertically) {

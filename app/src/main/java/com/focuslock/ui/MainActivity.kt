@@ -31,11 +31,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        deleteSharedPreferences("demo_app")
+        com.focuslock.service.StreakReminder.schedule(this)
         darkTheme = getSharedPreferences("app", MODE_PRIVATE).getBoolean("dark_theme", true)
         applyBars()
         readIntent(intent)
         Tracker.send(this, Tracker.RESTORE)
-        setContent { FocusTheme { LaunchedEffect(darkTheme) { applyBars() }; Box(Modifier.fillMaxSize().background(Obsidian)) { if (demoOn) DemoHost() else App() } } }
+        setContent { FocusTheme { LaunchedEffect(darkTheme) { applyBars() }; Box(Modifier.fillMaxSize().background(Obsidian)) { App() } } }
     }
 
     private fun applyBars() {

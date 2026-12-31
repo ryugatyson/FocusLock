@@ -95,6 +95,9 @@ fun SetupSheet(db: FocusDatabase, active: Boolean, onDone: () -> Unit) {
                 TextButton({ context.autostart() }) { Text("Enable Autostart") }
             }
             HapticsCard()
+            DoubtAlertCard()
+            AutoDndCard()
+            StreakCard()
             var confirm by remember { mutableStateOf(false) }
             var typed by remember { mutableStateOf("") }
             var status by remember { mutableStateOf("") }
