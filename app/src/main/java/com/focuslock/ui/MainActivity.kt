@@ -87,8 +87,12 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
                     when (tab) {
                         0 -> TimerScreen(state, { Tracker.send(this@MainActivity, it) }, { confirmEnd = true },
-                            restricted) { setup = true }
+                            restricted, onDoubt = { seconds, at ->
+                                startForegroundService(Intent(this@MainActivity, com.focuslock.service.StudyTrackingService::class.java)
+                                    .setAction(Tracker.DOUBT).putExtra("limit", seconds).putExtra("at", at))
+                            }, onSettings = { setup = true })
                         1 -> AnalyticsScreen(dao)
+                        2 -> ExamsScreen(dao)
                         else -> HistoryScreen(dao, historyList) { opened = it }
                     }
                 }

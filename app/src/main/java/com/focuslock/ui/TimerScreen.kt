@@ -24,7 +24,9 @@ import com.focuslock.service.TrackerState
 import com.focuslock.service.StudyTrackingService as Tracker
 
 @Composable
-fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Unit, restricted: Boolean, onSettings: () -> Unit) {
+fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Unit, restricted: Boolean, onDoubt: (Long, Long) -> Unit = { _, _ -> }, onSettings: () -> Unit) {
+    var askedAt by remember { mutableStateOf(0L) }
+    if (askedAt > 0) DoubtPicker({ askedAt = 0 }) { onDoubt(it, askedAt); askedAt = 0 }
     val s = state.session
     val doubt = s?.phase == SessionPhase.DOUBT_SOLVE
     val left = state.doubtLimit - state.doubtElapsed
@@ -75,7 +77,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
                 when {
                     s == null -> PrimaryPill("Start Focus", Emerald) { onAction(Tracker.START) }
                     doubt -> PrimaryPill("Done with Doubts", color) { onAction(Tracker.DONE) }
-                    else -> PrimaryPill("Doubts", Amber) { onAction(Tracker.DOUBT) }
+                    else -> PrimaryPill("Doubts", Amber) { askedAt = System.currentTimeMillis() }
                 }
                 if (s != null) {
                     Spacer(Modifier.height(10.dp))

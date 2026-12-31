@@ -94,7 +94,7 @@ fun SetupSheet(db: FocusDatabase, active: Boolean, onDone: () -> Unit) {
                 Text("Switch on FocusLock in the Autostart list.", color = Mist, fontSize = 13.sp)
                 TextButton({ context.autostart() }) { Text("Enable Autostart") }
             }
-            GoalCards()
+            HapticsCard()
             var confirm by remember { mutableStateOf(false) }
             var typed by remember { mutableStateOf("") }
             var status by remember { mutableStateOf("") }

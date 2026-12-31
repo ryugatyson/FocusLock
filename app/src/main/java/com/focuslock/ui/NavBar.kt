@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun NavBar(selected: Int, onSelect: (Int) -> Unit) = Surface(color = Glass, border = BorderStroke(1.dp, Hairline)) {
     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp)) {
-        listOf("Focus", "Analytics", "History").forEachIndexed { i, name ->
+        listOf("Focus", "Analytics", "Exams", "History").forEachIndexed { i, name ->
             val c = if (i == selected) Emerald else Steel
             Column(Modifier.weight(1f).clip(CircleShape).clickable { onSelect(i) }.padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -27,6 +27,11 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit) = Surface(color = Glass, bord
                         1 -> listOf(.55f, .2f, .4f).forEachIndexed { n, top ->
                             val x = w * (.2f + n * .3f)
                             drawLine(c, Offset(x, w * .9f), Offset(x, w * top), line * 1.6f)
+                        }
+                        2 -> {
+                            drawRect(c, Offset(w * .12f, w * .2f), androidx.compose.ui.geometry.Size(w * .76f, w * .68f), style = Stroke(line))
+                            drawLine(c, Offset(w * .12f, w * .42f), Offset(w * .88f, w * .42f), line)
+                            listOf(.34f, .66f).forEach { drawLine(c, Offset(w * it, w * .08f), Offset(w * it, w * .28f), line) }
                         }
                         else -> listOf(.22f, .5f, .78f).forEach {
                             drawLine(c, Offset(w * .12f, w * it), Offset(w * .88f, w * it), line)

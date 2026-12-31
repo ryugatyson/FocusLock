@@ -51,57 +51,13 @@ fun ThemeCard() {
 }
 
 @Composable
-private fun Chips(options: List<Pair<String, Long>>, selected: Long, pick: (Long) -> Unit) =
-    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-        options.forEach { (label, v) -> FilterChip(selected == v, { pick(v) }, { Text(label) }) }
-    }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun GoalCards() {
+fun HapticsCard() {
     val prefs = LocalContext.current.getSharedPreferences("app", Context.MODE_PRIVATE)
-    var name by remember { mutableStateOf(prefs.getString("exam_name", "").orEmpty()) }
-    var day by remember { mutableStateOf(prefs.getLong("exam_date_epoch_day", -1)) }
-    var goal by remember { mutableStateOf(prefs.getInt("daily_goal_minutes", 180)) }
-    var doubt by remember { mutableStateOf(prefs.getLong("doubt_limit_seconds", 600)) }
-    var haptics by remember { mutableStateOf(prefs.getBoolean("haptics_enabled", true)) }
-    var picking by remember { mutableStateOf(false) }
-
+    var on by remember { mutableStateOf(prefs.getBoolean("haptics_enabled", true)) }
     GlassCard(Modifier.fillMaxWidth()) {
-        Micro("Study Goals & Exam")
-        OutlinedTextField(name, { name = it; prefs.edit().putString("exam_name", it).apply() },
-            Modifier.fillMaxWidth(), label = { Text("Exam name (optional)") }, singleLine = true)
-        Row {
-            TextButton({ picking = true }) {
-                Text(if (day < 0) "Set target date" else "Date: ${LocalDate.ofEpochDay(day)}")
-            }
-            if (day >= 0) TextButton({ day = -1; prefs.edit().remove("exam_date_epoch_day").apply() }) { Text("Clear") }
-        }
-        Micro("Daily target")
-        Chips(listOf(1, 2, 3, 4, 6, 8).map { "${it}h" to it * 60L }, goal.toLong()) {
-            goal = it.toInt(); prefs.edit().putInt("daily_goal_minutes", goal).apply()
-        }
-    }
-    GlassCard(Modifier.fillMaxWidth()) {
-        Micro("Doubts duration")
-        Chips(listOf("5m" to 300L, "10m" to 600L, "15m" to 900L), doubt) {
-            doubt = it; prefs.edit().putLong("doubt_limit_seconds", it).apply()
-        }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text("Vibration / Haptics")
-            Switch(haptics, { haptics = it; prefs.edit().putBoolean("haptics_enabled", it).apply() })
+            Switch(on, { on = it; prefs.edit().putBoolean("haptics_enabled", it).apply() })
         }
-    }
-    if (picking) {
-        val picker = rememberDatePickerState(if (day < 0) null else day * 86_400_000)
-        DatePickerDialog({ picking = false }, confirmButton = {
-            TextButton({
-                picker.selectedDateMillis?.let {
-                    day = it / 86_400_000
-                    prefs.edit().putLong("exam_date_epoch_day", day).apply()
-                }
-                picking = false
-            }) { Text("Set") }
-        }) { DatePicker(picker) }
     }
 }

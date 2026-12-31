@@ -64,6 +64,7 @@ private suspend fun seed(db: FocusDatabase) {
 @Composable
 fun DemoHost() {
     val context = LocalContext.current
+    DisposableEffect(Unit) { val saved = darkTheme; onDispose { darkTheme = saved } }
     val db = remember { Room.inMemoryDatabaseBuilder(context.applicationContext, FocusDatabase::class.java).build() }
     DisposableEffect(Unit) { onDispose { db.close() } }
     var ready by remember { mutableStateOf(false) }
@@ -75,15 +76,20 @@ fun DemoHost() {
         }.also {
             it.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putString("exam_name", "Finals")
                 .putLong("exam_date_epoch_day", LocalDate.now().toEpochDay() + 38)
-                .putInt("daily_goal_minutes", 240).apply()
+                .putInt("daily_goal_minutes", 240)
+                .putLong("pinned_exam", 1).putString("exams_json", listOf("Finals" to 38, "Mock Test" to 12,
+                    "Practicals" to 60).mapIndexed { i, (name, days) ->
+                    """{"id":${i + 1},"name":"$name","day":${LocalDate.now().toEpochDay() + days}}"""
+                }.joinToString(",", "[", "]")).apply()
         }
     }
-    val names = listOf("Studying", "Paused", "Doubts", "Sealed", "Analytics", "History")
+    val names = listOf("Studying", "Paused", "Doubts", "Sealed", "Analytics", "Exams", "History")
     var page by remember { mutableStateOf(0) }
     val list = rememberLazyListState()
     BackHandler { if (barHidden) barHidden = false else demoOn = false }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).then(if (page != 3 || !barHidden)
+            Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
             CompositionLocalProvider(LocalContext provides demoContext) {
                 when {
                     page < 3 -> {
@@ -97,14 +103,18 @@ fun DemoHost() {
                     page == 3 -> SummaryScreen(sealedSample(), "Back to Focus") { page = 0 }
                     !ready -> Unit
                     page == 4 -> AnalyticsScreen(db.sessionDao())
+                    page == 5 -> ExamsScreen(db.sessionDao())
                     else -> HistoryScreen(db.sessionDao(), list) { page = 3 }
                 }
             }
         }
-        if (page != 3) NavBar(if (page < 3) 0 else page - 3) { page = if (it == 0) 0 else it + 3 }
+        if (page != 3) Box(if (barHidden) Modifier else Modifier.consumeWindowInsets(WindowInsets.navigationBars)) {
+            NavBar(if (page < 3) 0 else page - 3) { page = if (it == 0) 0 else it + 3 }
+        }
         if (!barHidden) Surface(color = Raised) {
             Row(Modifier.navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(8.dp, 0.dp)) {
                 TextButton({ barHidden = true }) { Text("Hide Dev Bar", color = Coral) }
+                TextButton({ darkTheme = !darkTheme }) { Text(if (darkTheme) "Light" else "Dark", color = Amber) }
                 names.forEachIndexed { i, n ->
                     TextButton({ page = i }) { Text(n, color = if (page == i) Emerald else Mist) }
                 }

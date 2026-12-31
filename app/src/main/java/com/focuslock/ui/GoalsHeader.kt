@@ -12,7 +12,7 @@ import com.focuslock.data.local.SessionDao
 import java.time.LocalDate
 
 @Composable
-fun GoalsHeader(dao: SessionDao) {
+fun GoalsHeader(dao: SessionDao, showExam: Boolean = true) {
     val prefs = LocalContext.current.getSharedPreferences("app", Context.MODE_PRIVATE)
     val today = LocalDate.now()
     val daily by remember(today) { dao.observeDaily(today, today) }.collectAsStateWithLifecycle(emptyList())
@@ -27,7 +27,7 @@ fun GoalsHeader(dao: SessionDao) {
     while (d in days) { streak++; d = d.minusDays(1) }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        if (exam >= 0) {
+        if (showExam && exam >= 0) {
             val left = exam - today.toEpochDay()
             val head = when { left > 0 -> "$left days left"; left == 0L -> "Exam day"; else -> "Completed" }
             val name = prefs.getString("exam_name", "").orEmpty()
