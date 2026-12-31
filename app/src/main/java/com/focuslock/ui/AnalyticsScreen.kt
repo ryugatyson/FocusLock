@@ -49,6 +49,10 @@ fun AnalyticsScreen(dao: SessionDao) {
         val d by remember { dao.observeDaily(from, to) }.collectAsStateWithLifecycle(emptyList())
         t to d
     }
+    val subjects = key(from, to) {
+        val list by remember { dao.observeBySubject(from, to) }.collectAsStateWithLifecycle(emptyList())
+        list
+    }
     val byDay = daily.associate { it.startDate to it.studySeconds }
     val days = (to.toEpochDay() - from.toEpochDay() + 1).toInt()
     val values = if (mode == 2) (1..12).map { m -> daily.filter { it.startDate.monthValue == m }.sumOf { it.studySeconds } }
@@ -104,6 +108,21 @@ fun AnalyticsScreen(dao: SessionDao) {
             if (t.activeDays == 0) Box(Modifier.fillMaxWidth().height(180.dp), Alignment.Center) {
                 Text("No sessions in this period", color = Steel)
             } else BarChart(values, labels)
+        }
+        if (subjects.isNotEmpty()) GlassCard(Modifier.fillMaxWidth()) {
+            Micro("By Subject")
+            val top = subjects.maxOf { it.studySeconds }.coerceAtLeast(1)
+            subjects.forEach {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    Text(it.name, fontSize = 13.sp)
+                    Text(hm(it.studySeconds), style = numerals(13.sp))
+                }
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Raised)) {
+                    Box(Modifier.fillMaxWidth(it.studySeconds.toFloat() / top).fillMaxHeight().background(Emerald))
+                }
+            }
         }
     }
 }

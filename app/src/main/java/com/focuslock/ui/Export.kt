@@ -19,12 +19,20 @@ private fun fields(s: StudySession) = listOf<Pair<String, Any?>>(
     "endedAt" to s.endedAt?.toString(), "activeStudySeconds" to s.activeStudySeconds,
     "doubtSolveSeconds" to s.doubtSolveSeconds, "doubtOvertimeSeconds" to s.doubtOvertimeSeconds,
     "doubtGapCount" to s.doubtGapCount, "unlockCount" to s.unlockCount,
-    "pickupCount" to s.pickupCount, "focusScore" to s.focusScore)
+    "pickupCount" to s.pickupCount, "focusScore" to s.focusScore,
+    "subject" to s.subject)
+
+/** Quotes text so commas and quotes in custom subjects stay in one cell, and blocks formulas. */
+private fun cell(v: Any?): String {
+    if (v !is String) return v?.toString() ?: ""
+    val safe = if (v.isNotEmpty() && v[0] in "=+-@") "'$v" else v
+    return "\"" + safe.replace("\"", "\"\"") + "\""
+}
 
 private fun csv(all: List<SessionWithEvents>): String {
     val header = fields(all.firstOrNull()?.session ?: StudySession(startedAt = java.time.Instant.EPOCH,
         startDate = LocalDate.ofEpochDay(0))).joinToString(",") { it.first }
-    return (listOf(header) + all.map { row -> fields(row.session).joinToString(",") { "${it.second ?: ""}" } })
+    return (listOf(header) + all.map { row -> fields(row.session).joinToString(",") { cell(it.second) } })
         .joinToString("\n")
 }
 

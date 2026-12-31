@@ -88,7 +88,12 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
                     when (tab) {
-                        0 -> TimerScreen(state, { Tracker.send(this@MainActivity, it) }, { confirmEnd = true },
+                        0 -> TimerScreen(state, { action ->
+                            if (action == Tracker.START) startForegroundService(
+                                Intent(this@MainActivity, com.focuslock.service.StudyTrackingService::class.java)
+                                    .setAction(action).putExtra("subject", prefs.getString("selected_subject", "")))
+                            else Tracker.send(this@MainActivity, action)
+                        }, { confirmEnd = true },
                             restricted, onDoubt = { seconds, at ->
                                 startForegroundService(Intent(this@MainActivity, com.focuslock.service.StudyTrackingService::class.java)
                                     .setAction(Tracker.DOUBT).putExtra("limit", seconds).putExtra("at", at))

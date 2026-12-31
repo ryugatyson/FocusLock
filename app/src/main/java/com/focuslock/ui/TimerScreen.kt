@@ -74,6 +74,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp, 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
+                if (s == null) SubjectPicker()
                 when {
                     s == null -> PrimaryPill("Start Focus", Emerald) { onAction(Tracker.START) }
                     doubt -> PrimaryPill("Done with Doubts", color) { onAction(Tracker.DONE) }
@@ -89,6 +90,7 @@ fun TimerScreen(state: TrackerState, onAction: (String) -> Unit, onEnd: () -> Un
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Spacer(Modifier.height(8.dp))
+            if (s != null && s.subject.isNotBlank()) SubjectTag(s.subject)
             ChronographRing(progress, color, over) {
                 Micro(if (doubt) "Doubts" else "Study time")
                 Text(when {

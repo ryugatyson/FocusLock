@@ -50,6 +50,7 @@ fun SummaryScreen(data: SessionWithEvents, backLabel: String = "Back to Focus", 
                     Micro("Locked · Immutable", Mist)
                     Text("Session Sealed", style = numerals(24.sp))
                     Text(date.format(s.startedAt), color = Steel, fontSize = 13.sp)
+                    if (s.subject.isNotBlank()) SubjectTag(s.subject)
                     GlassCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(190.dp), Alignment.Center) {

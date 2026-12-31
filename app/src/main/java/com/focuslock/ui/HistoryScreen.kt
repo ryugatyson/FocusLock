@@ -45,6 +45,7 @@ fun HistoryScreen(dao: SessionDao, list: LazyListState, onOpen: (Long) -> Unit) 
                             style = numerals(14.sp))
                         Micro("$score · $tier", color)
                     }
+                    if (s.subject.isNotBlank()) SubjectTag(s.subject)
                     Text(clock(s.activeStudySeconds), style = numerals(28.sp))
                     Text("${s.unlockCount} unlocks · ${s.pickupCount} pickups · ${clock(s.doubtSolveSeconds)} doubts",
                         style = numerals(12.sp).copy(color = Steel))
