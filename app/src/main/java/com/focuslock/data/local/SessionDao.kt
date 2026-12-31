@@ -16,6 +16,8 @@ abstract class SessionDao {
     @Transaction
     @Query("SELECT * FROM study_sessions WHERE isLocked = 1 ORDER BY startedAt")
     abstract suspend fun lockedWithEvents(): List<SessionWithEvents>
+    @Query("SELECT COALESCE(SUM(activeStudySeconds),0) FROM study_sessions WHERE startDate = :day")
+    abstract suspend fun studySecondsOn(day: LocalDate): Long
     @Insert abstract suspend fun insertSession(session: StudySession): Long
     @Update abstract suspend fun updateSession(session: StudySession)
     @Insert abstract suspend fun insertEvent(event: SessionEvent): Long
