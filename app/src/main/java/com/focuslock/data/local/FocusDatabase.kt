@@ -1,12 +1,20 @@
 package com.focuslock.data.local
 
 import androidx.room.*
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [StudySession::class, SessionEvent::class], version = 1, exportSchema = true)
+@Database(entities = [StudySession::class, SessionEvent::class], version = 2, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class FocusDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
+}
+
+/** Adds one column in place; existing rows, including locked ones, get ''. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE study_sessions ADD COLUMN subject TEXT NOT NULL DEFAULT ''")
+    }
 }
 
 /** Immutability enforced by SQLite itself, not just by the UI. */

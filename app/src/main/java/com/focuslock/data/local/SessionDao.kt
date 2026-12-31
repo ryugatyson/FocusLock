@@ -18,6 +18,12 @@ abstract class SessionDao {
     abstract suspend fun lockedWithEvents(): List<SessionWithEvents>
     @Query("SELECT COALESCE(SUM(activeStudySeconds),0) FROM study_sessions WHERE startDate = :day")
     abstract suspend fun studySecondsOn(day: LocalDate): Long
+    @Query("""SELECT CASE WHEN TRIM(subject) = '' THEN 'Untagged' ELSE subject END AS name,
+              SUM(activeStudySeconds) AS studySeconds FROM study_sessions
+              WHERE isLocked = 1 AND startDate BETWEEN :from AND :to
+              GROUP BY name ORDER BY studySeconds DESC""")
+    abstract fun observeBySubject(from: LocalDate, to: LocalDate): Flow<List<SubjectStudy>>
+
     @Insert abstract suspend fun insertSession(session: StudySession): Long
     @Update abstract suspend fun updateSession(session: StudySession)
     @Insert abstract suspend fun insertEvent(event: SessionEvent): Long

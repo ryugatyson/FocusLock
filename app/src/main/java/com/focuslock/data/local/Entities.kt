@@ -22,7 +22,8 @@ data class StudySession(
     val unlockCount: Int = 0,
     val pickupCount: Int = 0,
     val focusScore: Int? = null,
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    @ColumnInfo(defaultValue = "") val subject: String = ""
 )
 
 @Entity(
@@ -53,3 +54,5 @@ data class PeriodTotals(
 )
 
 data class DailyStudy(val startDate: LocalDate, val studySeconds: Long)
+
+data class SubjectStudy(val name: String, val studySeconds: Long)
