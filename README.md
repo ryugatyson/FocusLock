@@ -14,6 +14,18 @@ FocusLock is a strict, native Android study tracker built in Kotlin and Jetpack 
 
 ---
 
+## Download
+
+1. Open the [**Releases**](../../releases) page on your Android phone (Android 8.0 or newer — no GitHub account required).
+2. Download the latest `.apk` file under **Assets**.
+3. Tap the downloaded file to install FocusLock (if Android asks, allow installing apps from your browser).
+
+**Quick First-Time Setup:**
+- Make sure your phone uses a regular screen lock (PIN, pattern, password, or fingerprint) so FocusLock can tell when you lock and unlock your phone.
+- When you first open the app, follow the 3 quick setup prompts (especially on Xiaomi, Redmi, POCO, Oppo, or Vivo phones) so your study timer keeps running smoothly in the background.
+
+---
+
 ## Screenshots
 
 <p align="center">
@@ -43,12 +55,12 @@ FocusLock is a strict, native Android study tracker built in Kotlin and Jetpack 
 ## Key Features
 
 - **Obsidian & Porcelain Themes:** Switch instantaneously between **Obsidian Chronograph** (dark) and **Porcelain Chronograph** (light) via an animated Sun/Moon toggle in Settings, complete with adaptive system bar icons and an Android Adaptive Chronograph Lock launcher icon (including Material You monochrome).
-- **Focus Tab:** Custom 60-tick Compose Canvas chronograph ring with ambient state lighting (emerald for studying, amber for doubts, coral for distractions/overtime), tabular numerals, live counters, and a live lock-screen notification chronometer with quick **Doubts** and **End session** actions.
+- **Focus Tab:** Custom 60-tick Compose Canvas chronograph ring with ambient state lighting (emerald for studying, amber for doubts, coral for distractions/overtime), tabular numerals, live counters, and a live lock-screen timer card with quick **Doubts** and **End session** buttons.
 - **Analytics Tab:** Browse **Weekly**, **Monthly**, and **Yearly** stats—total study time, active days used (e.g., `5 / 7 days`), unlocks, pickups, doubt time, daily average, and custom Canvas bar charts—paired with a live pinned exam countdown, today's target progress, and active day streak.
 - **Exams Tab:** Track multiple upcoming exams with countdown cards, pin your primary exam to sync with Analytics, and set your daily study target (`1h` to `8h`) alongside your consecutive-day streak.
 - **History & Session Sealed:** Browse all locked sessions grouped by date and tap any card to open its animated Focus Score gauge (*Elite / Sharp / Steady / Scattered*), 2×2 stat grid, and chronological event timeline (hiding forgiven events).
-- **Offline Data Ownership:** Export your full study history as **CSV** or **JSON** (including event logs) using Android's Storage Access Framework, toggle **Vibration / Haptics** for quiet libraries, or perform a guarded **Reset All History** inside Settings.
-- **Built for Background Reliability:** Runs as an Android `specialUse` Foreground Service with a guided first-launch setup sheet for Notifications, Unrestricted Battery, and OEM Autostart (Xiaomi/HyperOS friendly).
+- **Offline Data Ownership:** Export your full study history as **CSV** or **JSON** (including event logs) using Android's Storage Access Framework, customize haptics and Doubts alerts for quiet libraries, or perform a guarded **Reset All History** inside Settings.
+- **Built for Background Reliability:** Runs as an Android `specialUse` Foreground Service with a guided setup sheet for Notifications, Unrestricted Battery, and Autostart.
 
 ---
 
@@ -60,19 +72,6 @@ $$\text{Focus Score} = \text{clamp}\left(\text{round}\left(\frac{100 \times \tex
 - **75–89:** Sharp
 - **55–74:** Steady
 - **0–54:** Scattered
-
----
-
-## Download & Install
-
-### Latest `v1.x` Build (GitHub Actions)
-1. Sign in to GitHub and open the [**Actions**](../../actions) tab.
-2. Select the latest green **Build debug APK** workflow run.
-3. Scroll to **Artifacts**, download `app-debug.apk` on your Android phone (Android 8.0+), and install it.
-
-### First-Launch Requirements
-- **Active Screen Lock:** Android requires a PIN, pattern, password, or biometric lock to broadcast unlock events (`ACTION_USER_PRESENT`).
-- **Xiaomi / Redmi / POCO (HyperOS / MIUI) & Other OEMs:** Complete the in-app **Settings & setup** sheet (or tap the top-right gear icon anytime) to allow **Notifications**, set Battery to **No restrictions**, and enable **Autostart**.
 
 ---
 
@@ -88,8 +87,15 @@ $$\text{Focus Score} = \text{clamp}\left(\text{round}\left(\frac{100 \times \tex
 
 ---
 
-## Building Yourself
+## For Developers & Building Yourself
 
+### Downloading Unreleased Builds (GitHub Actions)
+Want the latest work-in-progress commit before it hits Releases?
+1. Sign in to GitHub and open the [**Actions**](../../actions) tab.
+2. Select the latest green **Build debug APK** workflow run.
+3. Scroll to **Artifacts** and download `app-debug.apk`.
+
+### Building Your Own Fork
 No local Android Studio setup is required—fork this repository and run **Actions → Build debug APK → Run workflow**.
 
 ### Keeping a Stable Signing Key (Recommended)
