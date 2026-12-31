@@ -16,6 +16,7 @@ object DatabaseModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): FocusDatabase =
         Room.databaseBuilder(context, FocusDatabase::class.java, "focuslock.db")
+            .addMigrations(MIGRATION_1_2)
             .addCallback(LockTriggers)
             .build()
 
