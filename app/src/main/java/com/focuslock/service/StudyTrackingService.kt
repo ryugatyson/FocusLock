@@ -82,7 +82,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         act {
             if (s == null) restore()
             when (action) {
-                START -> if (s == null) start()
+                START -> if (s == null) start(intent?.getStringExtra("subject").orEmpty())
                 DOUBT -> startDoubt(intent)
                 DONE -> endDoubt(SessionPhase.WAITING_FOR_PHONE_DOWN)
                 END -> end()
@@ -101,10 +101,10 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
         lifecycleScope.launch { mutex.withLock { block(); publish() } }
     }
 
-    private suspend fun start() {
+    private suspend fun start(subject: String) {
         restoreDnd() // before prefs are cleared
         val now = Instant.now()
-        val new = StudySession(startedAt = now, startDate = LocalDate.now())
+        val new = StudySession(startedAt = now, startDate = LocalDate.now(), subject = subject)
         s = new.copy(id = dao.insertSession(new))
         prefs.edit().clear().apply()
         sealedId.value = null
