@@ -83,7 +83,7 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
             if (s == null) restore()
             when (action) {
                 START -> if (s == null) start()
-                DOUBT -> startDoubt()
+                DOUBT -> startDoubt(intent)
                 DONE -> endDoubt(SessionPhase.WAITING_FOR_PHONE_DOWN)
                 END -> end()
             }
@@ -207,10 +207,14 @@ class StudyTrackingService : LifecycleService(), SensorEventListener {
             doubtOvertimeSeconds = prefs.getLong("overBase", 0) + maxOf(elapsed - limit, 0)))
     }
 
-    private suspend fun startDoubt() {
+    private suspend fun startDoubt(intent: Intent?) {
         val id = s?.id ?: return
         if (s?.phase == SessionPhase.DOUBT_SOLVE) return
-        dao.forgive(id, Instant.now())
+        // The picker sends its opening time, so choosing a duration doesn't use up the 30 s grace.
+        val at = intent?.getLongExtra("at", 0) ?: 0
+        dao.forgive(id, if (at > 0) Instant.ofEpochMilli(at) else Instant.now())
+        val picked = intent?.getLongExtra("limit", 0) ?: 0
+        if (picked > 0) settings.edit().putLong("doubt_limit_seconds", picked).apply()
         val cur = dao.session(id) ?: return
         prefs.edit().clear()
             .putLong("limit", settings.getLong("doubt_limit_seconds", 600))
